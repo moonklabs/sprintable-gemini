@@ -1,0 +1,27 @@
+{
+  "name": "sprintable",
+  "version": "0.1.0",
+  "description": "Sprintable channel for Gemini CLI — hooks-based two-way chat bridge + hosted MCP.",
+  "settings": [
+    {
+      "name": "Sprintable Agent API Key",
+      "description": "Agent API key from your Sprintable project (Settings → Agents). Required for the Sprintable channel to activate.",
+      "envVar": "SPRINTABLE_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "Sprintable API URL",
+      "description": "Optional — override the Sprintable backend URL (defaults to https://app.sprintable.ai). Only needed for dev/self-hosted backends.",
+      "envVar": "SPRINTABLE_API_URL",
+      "sensitive": false
+    }
+  ],
+  "mcpServers": {
+    "sprintable": {
+      "httpUrl": "https://app.sprintable.ai/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SPRINTABLE_API_KEY}"
+      }
+    }
+  }
+}
