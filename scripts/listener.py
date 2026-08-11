@@ -66,7 +66,17 @@ async def _attempt_wake() -> None:
     # 회신 게시는 여기서 하지 않는다 — gemini의 AfterAgent는 resume에도 안정적으로
     # 재발화하므로(실측 확認) after_agent.py가 유일한 게시 경로다. -o json은 안 씀
     # (텍스트를 가져와도 여기서 쓸 데가 없다 — 로그만 exit code 기준).
-    cmd = [gemini_bin, "-r", session_id, "-p", item["content"]]
+    #
+    # #2561 idle-wake 실패 근본원인(2026-08-11 라이브 재검증, quota 리셋 후): `-r`/`--resume`는
+    # session_id(UUID)를 받지 않는다 — `gemini --help` 원문: "-r, --resume  Resume a previous
+    # session. Use \"latest\" for most recent or index number (e.g. --resume 5)". `--list-sessions`
+    # 실측 확認: UUID는 그저 표시용 괄호 안 참고값이고, 실제 인자는 인덱스나 "latest"뿐이다.
+    # 이전 코드가 session_id를 그대로 넘겨 매번 "Invalid session identifier"로 실패했다
+    # (wake_failed 로그로 확定). session_id는 여전히 "깨울 세션이 있는가" 판별+로깅용으로 쓰고,
+    # 실제 CLI 인자는 "latest"로 — 이 리스너는 정의상 이 프로젝트 cwd에서 가장 최근 시작된
+    # 세션 하나만 추적하므로(get_current_session이 session_start마다 갱신) "latest"가 정확히
+    # 그 세션을 가리킨다.
+    cmd = [gemini_bin, "-r", "latest", "-p", item["content"]]
     log_event("wake_attempt", session_id=session_id, row_id=item["id"])
     try:
         proc = await asyncio.create_subprocess_exec(
