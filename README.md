@@ -27,6 +27,20 @@ Declared in `gemini-extension.json`'s `settings[]` — collected interactively o
 
 Reconfigure any time: `gemini extensions config sprintable`.
 
+## Uninstall
+
+```
+gemini extensions uninstall sprintable
+```
+
+This removes the extension registration, but **does not stop the background listener process** the `SessionStart` hook already spawned — Gemini CLI has no uninstall-time hook, so there's nothing to catch this at (confirmed live, QA finding). Kill it manually:
+
+```
+pkill -f 'sprintable-gemini.*scripts/listener.py'
+```
+
+(Adjust the pattern if you installed to a non-default path — check `ps aux | grep listener.py` first if unsure.)
+
 ## Design notes (ground-truthed against gemini-cli's own source, not public docs)
 
 - **Hook payload is snake_case** (`session_id`, `prompt_response`, `stop_hook_active`, ...) — matches Claude Code/codex's convention, not grok's camelCase. Confirmed by reading the bundled `gemini-cli` package directly.
