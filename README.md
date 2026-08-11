@@ -27,6 +27,13 @@ Declared in `gemini-extension.json`'s `settings[]` — collected interactively o
 
 Reconfigure any time: `gemini extensions config sprintable`.
 
+The bundled hosted-tools MCP server is registered under the key `sprintable-mcp`
+in `gemini-extension.json` (not bare `sprintable` — #2577: that name is reserved
+for the sibling Claude Code plugin's separate bundled *channel* MCP,
+`sprintable-channel`, to avoid `/mcp`-listing confusion when both happen to be
+configured on the same machine). The extension's own install/uninstall name
+stays `sprintable`, unaffected.
+
 ## Uninstall
 
 ```

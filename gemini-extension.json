@@ -17,7 +17,7 @@
     }
   ],
   "mcpServers": {
-    "sprintable": {
+    "sprintable-mcp": {
       "httpUrl": "https://app.sprintable.ai/mcp",
       "headers": {
         "Authorization": "Bearer ${SPRINTABLE_API_KEY}"
