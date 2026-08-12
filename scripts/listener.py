@@ -34,9 +34,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import (  # noqa: E402
-    enqueue, pop_oldest, set_active_conversation, log_event, get_seq_cursor,
+    enqueue, pop_oldest, _requeue, set_active_conversation, log_event, get_seq_cursor,
     advance_seq_cursor, get_current_session,
 )
+from envelope import format_envelope_text  # noqa: E402
 
 try:
     from sprintable_sse import SprintableSSEClient, MessageContext  # noqa: F401
@@ -57,7 +58,7 @@ async def _attempt_wake() -> None:
 
     gemini_bin = shutil.which("gemini")
     if not gemini_bin:
-        enqueue(item["content"], item["conversation_id"])
+        _requeue(item)
         log_event("wake_skipped", reason="gemini_binary_not_found")
         return
 
@@ -76,7 +77,15 @@ async def _attempt_wake() -> None:
     # 실제 CLI 인자는 "latest"로 — 이 리스너는 정의상 이 프로젝트 cwd에서 가장 최근 시작된
     # 세션 하나만 추적하므로(get_current_session이 session_start마다 갱신) "latest"가 정확히
     # 그 세션을 가리킨다.
-    cmd = [gemini_bin, "-r", "latest", "-p", item["content"]]
+    # story #2583 — wake 프롬프트도 envelope으로 감싼다: AfterAgent 배치드레인 경로와
+    # 달리 이 경로는 item["content"]를 gemini에 직접 넘기던 별개 주입 지점이었다.
+    wake_text = format_envelope_text(
+        item["content"], sender_name=item.get("sender_name", ""),
+        sender_id=item.get("sender_id", ""), sender_type=item.get("sender_type", ""),
+        event_kind=item.get("event_kind", ""), ts=item.get("ts", ""),
+        conversation_id=item["conversation_id"],
+    )
+    cmd = [gemini_bin, "-r", "latest", "-p", wake_text]
     log_event("wake_attempt", session_id=session_id, row_id=item["id"])
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -88,17 +97,17 @@ async def _attempt_wake() -> None:
         except asyncio.TimeoutError:
             proc.kill()
             await proc.wait()
-            enqueue(item["content"], item["conversation_id"])
+            _requeue(item)
             log_event("wake_failed", session_id=session_id, reason="timeout")
             return
         if proc.returncode == 0:
             log_event("wake_succeeded", session_id=session_id, row_id=item["id"])
         else:
-            enqueue(item["content"], item["conversation_id"])
+            _requeue(item)
             log_event("wake_failed", session_id=session_id,
                        exit_code=proc.returncode, stderr=(stderr or b"").decode(errors="replace")[:500])
     except Exception as exc:
-        enqueue(item["content"], item["conversation_id"])
+        _requeue(item)
         log_event("wake_failed", session_id=session_id, reason=str(exc))
 
 
@@ -109,7 +118,11 @@ async def on_message(ctx) -> None:
     cursor = get_seq_cursor()
     if ctx.is_backfill and (not ctx.seq or ctx.seq <= cursor):
         return
-    enqueue(ctx.content, ctx.conversation_id)
+    enqueue(
+        ctx.content, ctx.conversation_id,
+        sender_name=ctx.sender_name, sender_id=ctx.sender_id, sender_type=ctx.sender_type,
+        event_kind=ctx.event_kind, ts=ctx.ts,
+    )
     set_active_conversation(ctx.conversation_id)
     advance_seq_cursor(ctx.seq)
     asyncio.create_task(_attempt_wake())
