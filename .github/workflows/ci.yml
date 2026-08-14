@@ -1,0 +1,44 @@
+name: CI
+
+# story #2592 — minimal CI: this repo had zero automated checks before. Runs the
+# plugin's pytest suite (scripts/test_*.py) and a lightweight manifest sanity check
+# on gemini-extension.json (valid JSON + has a "version" field) — kept light since
+# this is a connector repo, not the main app. No lint/type-check step beyond what
+# pytest collection itself catches (import errors surface as failures).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+      - name: Run tests
+        working-directory: scripts
+        run: uv run --with pytest --with httpx pytest -v
+
+  manifest-check:
+    name: gemini-extension.json sanity
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifest is well-formed and has a version
+        run: |
+          set -euo pipefail
+          python3 -c "
+          import json, sys
+          with open('gemini-extension.json') as f:
+              data = json.load(f)
+          if 'version' not in data or not data['version']:
+              sys.exit('gemini-extension.json is missing a non-empty \"version\" field')
+          print(f\"gemini-extension.json OK — version={data['version']!r}\")
+          "
